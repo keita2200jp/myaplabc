@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{background:#f8f7f1;color:#203f39;font:16px/1.6 system-ui,sans-serif;margin:0 auto;width:min(92%,760px);padding:28px 0}
+a{color:inherit;text-decoration:none}
+header,section,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;font-weight:bold}
+h1{margin:32px 0 20px;letter-spacing:.06em}
+main,article{background:white;border-radius:22px;padding:clamp(16px,4vw,30px);margin-bottom:18px;border:1px solid #e8e6dc}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dddeda;border-radius:12px;background:white;padding:10px;min-width:0;max-width:100%}
+button{cursor:pointer;background:#245449;color:white;border:none;padding:11px 18px}
+button:hover{filter:brightness(.88)}
+input,textarea{flex:1 1 155px}
+section{padding:14px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+section button{background:#eff3ef;color:#245449;padding:8px 12px}
+span{flex:1;min-width:90px}
+footer,small{font-size:14px;color:#576d68}
+footer{text-align:center;margin-top:25px}
+</style>
+<script>
+const $=id=>document.getElementById(id)
+function read(key,fallback){
+ try{return JSON.parse(localStorage.getItem(key))??fallback}
+ catch{alert('データを読み込めません');throw Error('storage')}
+}
+function save(key,value){
+ try{localStorage.setItem(key,JSON.stringify(value));return true}
+ catch{$('info').textContent='保存できません。ブラウザの設定や空き容量をご確認ください。';return false}
+}
+</script>
+<header><a href="../">← アプリ一覧</a>myaplabc</header>
+<title>家計簿</title>
+<style>
+article{background:#d6ebdf;overflow-wrap:anywhere}
+#balance{display:block;font-size:32px}
+#summary{display:flex;gap:20px;flex-wrap:wrap}
+</style>
+<h1>家計簿</h1>
+<article>
+<label>集計月 <input type="month" id="month"></label>
+<p>月間収支<b id="balance"></b></p>
+<div id="summary"><strong id="plus"></strong><strong id="minus"></strong></div>
+</article>
+<main>
+<form id="entry">
+<input id="day" type="date" aria-label="取引日" required>
+<select id="kind" aria-label="区分"><option>支出</option><option>収入</option></select>
+<input id="amount" type="number" min="1" max="999999999" required placeholder="金額（円）" aria-label="金額">
+<input id="note" maxlength="60" placeholder="内容（例：昼食）" aria-label="内容">
+<button>記録する</button>
+</form>
+<h2>明細</h2><div id="list"></div>
+</main>
+<footer id="info">このブラウザに保存されます。口座番号などの入力はお控えください。</footer>
+<script>
+const key='myaplabc-ledger'
+let rows=read(key,[])
+const yen=n=>n.toLocaleString('ja-JP')+'円'
+$('day').value=new Date().toLocaleDateString('sv-SE')
+$('month').value=$('day').value.slice(0,7)
+$('month').onchange=render
+$('entry').onsubmit=e=>{
+ e.preventDefault()
+ const row={date:$('day').value,value:Number($('amount').value)*($('kind').value==='支出'?-1:1),note:$('note').value.trim()}
+ if(!save(key,[row,...rows]))return
+ rows.unshift(row)
+ $('month').value=row.date.slice(0,7)
+ $('amount').value=$('note').value=''
+ render()
+}
+function render(){
+ const visible=rows.filter(r=>r.date.slice(0,7)===$('month').value).sort((a,b)=>b.date.localeCompare(a.date))
+ let income=0,expense=0
+ $('list').textContent=visible.length?'':'この月の記録はありません。'
+ for(const r of visible){
+   if(r.value>0)income+=r.value
+   else expense-=r.value
+   const el=document.createElement('section')
+   el.innerHTML='<small></small><span></span><b></b><button>削除</button>'
+   const [date,note,value,remove]=el.children
+   date.textContent=r.date.slice(5).replace('-','/')
+   note.textContent=r.note||(r.value>0?'収入':'支出')
+   value.textContent=(r.value>0?'+':'')+yen(r.value)
+   if(r.value<0)value.style.color='#ad482e'
+   remove.onclick=()=>{
+     if(!confirm('この明細を削除しますか？'))return
+     const next=rows.filter(item=>item!==r)
+     if(save(key,next)){rows=next;render()}
+   }
+   $('list').append(el)
+ }
+ $('balance').textContent=yen(income-expense)
+ $('plus').textContent='収入 '+yen(income)
+ $('minus').textContent='支出 '+yen(expense)
+}
+render()
+</script>

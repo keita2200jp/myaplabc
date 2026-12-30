@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{background:#f8f7f1;color:#203f39;font:16px/1.6 system-ui,sans-serif;margin:0 auto;width:min(92%,760px);padding:28px 0}
+a{color:inherit;text-decoration:none}
+header,section,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;font-weight:bold}
+h1{margin:32px 0 20px;letter-spacing:.06em}
+main,article{background:white;border-radius:22px;padding:clamp(16px,4vw,30px);margin-bottom:18px;border:1px solid #e8e6dc}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dddeda;border-radius:12px;background:white;padding:10px;min-width:0;max-width:100%}
+button{cursor:pointer;background:#245449;color:white;border:none;padding:11px 18px}
+button:hover{filter:brightness(.88)}
+input,textarea{flex:1 1 155px}
+section{padding:14px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+section button{background:#eff3ef;color:#245449;padding:8px 12px}
+span{flex:1;min-width:90px}
+footer,small{font-size:14px;color:#576d68}
+footer{text-align:center;margin-top:25px}
+</style>
+<script>
+const $=id=>document.getElementById(id)
+function read(key,fallback){
+ try{return JSON.parse(localStorage.getItem(key))??fallback}
+ catch{alert('データを読み込めません');throw Error('storage')}
+}
+function save(key,value){
+ try{localStorage.setItem(key,JSON.stringify(value));return true}
+ catch{$('info').textContent='保存できません。ブラウザの設定や空き容量をご確認ください。';return false}
+}
+</script>
+<header><a href="../">← アプリ一覧</a>myaplabc</header>
+<title>メモ帳</title>
+<style>
+textarea,#title{width:100%;flex:auto;background:#fffdf4}
+textarea{resize:vertical;line-height:1.9}
+#list button:first-child{background:none;text-align:left;flex:1;min-width:0;overflow-wrap:anywhere}
+small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#search{width:100%}
+</style>
+<h1>メモ帳</h1>
+<main>
+<form id="editor">
+<input id="title" placeholder="タイトル（任意）" maxlength="100" aria-label="タイトル">
+<textarea id="body" rows="6" required placeholder="ここにメモを書きましょう" aria-label="本文"></textarea>
+<button id="submit">保存する</button><button id="cancel" type="button" hidden>キャンセル</button>
+<strong role="status" id="result"></strong>
+</form>
+</main>
+<article>
+<input type="search" id="search" placeholder="タイトル・本文を検索" aria-label="検索">
+<div id="list"></div>
+</article>
+<footer id="info">保存したメモはこのブラウザで読めます。</footer>
+<script>
+const key='myaplabc-notes'
+let notes=read(key,[]),editing=null,dirty=false
+function reset(){
+ editing=null
+ dirty=false
+ $('editor').reset()
+ $('cancel').hidden=true
+ $('submit').textContent='保存する'
+ $('result').textContent=''
+}
+$('editor').oninput=()=>{dirty=true;$('result').textContent='未保存'}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+$('cancel').onclick=reset
+$('editor').onsubmit=e=>{
+ e.preventDefault()
+ const body=$('body').value.trim()
+ if(!body){$('result').textContent='本文を入力してください';return}
+ const next=[{title:$('title').value.trim(),body,time:Date.now()},...notes.filter(n=>n!==editing)]
+ if(!save(key,next))return
+ notes=next
+ reset()
+ $('search').value=''
+ $('result').textContent='保存しました'
+ render()
+}
+$('search').oninput=render
+function render(){
+ const list=$('list')
+ list.replaceChildren()
+ for(const note of notes){
+   if(!(note.title+' '+note.body).toLowerCase().includes($('search').value.toLowerCase()))continue
+   const row=document.createElement('section')
+   row.innerHTML='<button><b></b><small></small></button><button>削除</button>'
+   const [open,remove]=row.children
+   open.firstChild.textContent=note.title||note.body.slice(0,30)
+   open.lastChild.textContent=new Date(note.time).toLocaleDateString('ja-JP')+'　'+note.body
+   open.onclick=()=>{
+     if(dirty&&!confirm('未保存の内容を破棄して開きますか？'))return
+     reset()
+     editing=note
+     $('title').value=note.title
+     $('body').value=note.body
+     $('cancel').hidden=false
+     $('submit').textContent='更新する'
+     $('body').focus()
+     window.scrollTo(0,0)
+   }
+   remove.onclick=()=>{
+     if(!confirm('このメモを削除しますか？'))return
+     const next=notes.filter(n=>n!==note)
+     if(!save(key,next))return
+     if(editing===note)reset()
+     notes=next
+     render()
+   }
+   list.append(row)
+ }
+ if(!list.children.length)list.textContent=notes.length?'該当するメモはありません':'保存したメモがここに表示されます。'
+}
+render()
+</script>
