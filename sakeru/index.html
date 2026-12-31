@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAKERU ｜ 避けるゲーム</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;width:min(94%,800px,calc(133svh - 226px));min-width:min(320px,94%);background:radial-gradient(ellipse at top,#192749,#080d1e 80%);min-height:100vh;color:white;font:15px system-ui,sans-serif}
+header,nav,section{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:14px 0}
+a{color:#d2dcf7;text-decoration:none}
+button{background:#203158;border:1px solid #456298;color:white;font:bold 15px system-ui;padding:10px 14px;border-radius:10px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+button:active{transform:translateY(2px);filter:brightness(1.35)}
+button:disabled{opacity:.45}
+section{font:bold clamp(13px,3vw,20px) monospace;color:#64edff}
+small{display:block;color:#96a9cc;font:11px monospace;letter-spacing:1px;margin-bottom:5px}
+#life{color:#ff6374}
+main{position:relative;border:1px solid #3f5078;overflow:hidden;border-radius:14px;background:black}
+canvas{display:block;width:100%}
+article{position:absolute;inset:0;text-align:center;align-content:center;background:#03082044}
+h1{font:italic 1000 clamp(32px,9vw,85px)/1 system-ui;letter-spacing:.04em;text-shadow:0 5px #186fca;margin:0}
+p{font-size:clamp(12px,2.5vw,16px);color:#c3d5ef;text-align:center}
+#go,#fire{background:#61eafd;color:#0a1a35;box-shadow:0 4px #1981ba;border:0;letter-spacing:.06em}
+#go{padding:13px 32px}
+nav button{flex:1;font-size:22px;min-height:56px}
+#fire{flex:1.5}
+@media(orientation:landscape) and (max-height:540px){body{width:82svh;min-width:0}nav{position:fixed;bottom:5%;left:2%;width:96%;pointer-events:none}nav button,#fire{flex:none;pointer-events:auto}#fire{margin-left:auto}header,section{margin:4px 0}header button{padding:5px}h1{font-size:36px}}
+</style>
+<header><a href="../">← アプリ一覧</a><div><button id="audioBtn">音 ON</button> <button id="pause" disabled>一時停止</button></div></header>
+<section><div><small>SCORE</small><span id="score"></span></div><div><small>TOTAL</small><span id="total"></span></div><div><small>BEST</small><span id="best"></span></div><div><small>LIVES</small><span id="life"></span></div></section>
+<main>
+<canvas width="800" height="600" aria-label="避けるゲーム"></canvas>
+<article><h1>SAKERU</h1><p id="message">数字のブロックを避けて、撃ち落とせ！</p><button id="go">▶ スタート</button></article>
+</main>
+<nav><button id="left" aria-label="左移動">◀</button><button id="right" aria-label="右移動">▶</button><button id="fire">発射</button></nav>
+<p>← → で移動　スペースで発射　P で一時停止<br>撃破で数字 × 100 点。逃すと減点。残機3機の合計で勝負！</p>
+<script>
+const $=id=>document.getElementById(id)
+const ctx=document.querySelector('canvas').getContext('2d')
+const panel=document.querySelector('article')
+const ship=new Image()
+ship.src='ship.svg'
+const stars=Array.from({length:150},()=>[Math.random()*800,Math.random()*600,1+Math.random()*2])
+let tapDirection=0
+let state='title',x=400,score=0,total=0,lives=3,best=0,shots=[],blocks=[],delay=0
+let sound=true,audio
+const held=new Set()
+try{best=Number(localStorage.getItem('myaplabc-sakeru-best'))||0}catch{}
+function effect(hit){
+ if(!sound||!window.AudioContext)return
+ audio??=new AudioContext()
+ audio.resume()
+ const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
+ osc.type=hit?'sawtooth':'square'
+ osc.frequency.setValueAtTime(hit?170:960,now)
+ const end=now+(hit ? .45:.12)
+ osc.frequency.exponentialRampToValueAtTime(hit?26:140,end)
+ gain.gain.setValueAtTime(hit ? .18:.035,now)
+ gain.gain.exponentialRampToValueAtTime(.0001,end)
+ osc.connect(gain).connect(audio.destination)
+ osc.start();osc.stop(end)
+}
+function spawn(){
+ let draw=Math.random()*55,n=1
+ while(draw>=11-n){draw-=11-n;n++}
+ return {x:Math.floor(Math.random()*751),y:0,n}
+}
+function respawn(){
+ x=400;score=0;shots=[];blocks=[spawn()];state='play'
+}
+function show(title,msg,action){
+ held.clear()
+ panel.hidden=false
+ panel.querySelector('h1').textContent=title
+ $('message').textContent=msg
+ $('go').textContent=action
+ $('pause').disabled=true
+}
+function start(){
+ if(panel.hidden)return
+ if(state==='paused')state='play'
+ else{lives=3;total=0;respawn()}
+ panel.hidden=true
+ $('pause').disabled=false
+ $('go').blur()
+ if(sound&&window.AudioContext){audio??=new AudioContext();audio.resume()}
+}
+function pause(){
+ if(state==='play'){
+   state='paused'
+   show('PAUSE','一時停止中','▶ 再開')
+ }
+}
+function shoot(){
+ if(state!=='play')return
+ shots.push({x:x+25,y:500})
+ effect(false)
+}
+// Original uses a 50px collision box even for the piercing beam.
+function overlaps(a,b){
+ return Math.abs(a.x-b.x)<50&&Math.abs(a.y-b.y)<50
+}
+function tick(){
+ if(state==='hit'){if(--delay===0)respawn();return}
+ if(state!=='play')return
+ const direction=held.size ? held.has("right")-held.has("left") : tapDirection
+ tapDirection=0
+ x=Math.max(0,Math.min(750,x+5*direction))
+ if(blocks.length<Math.min(3+Math.floor(score/20),10)&&Math.random()<.2)blocks.push(spawn())
+ const speed=5+2*Math.floor(score/10000)
+ blocks=blocks.filter(b=>{
+   if(b.y<600){b.y+=speed;return true}
+   score=Math.max(0,score-(score>=10*b.n?10*b.n:b.n))
+   return false
+ })
+ for(const s of shots)s.y-=15
+ blocks=blocks.filter(b=>{
+   if(!shots.some(s=>overlaps(s,b)))return true
+   score+=100*b.n
+   return false
+ })
+ shots=shots.filter(s=>s.y>0)
+ if(blocks.some(b=>overlaps({x,y:500},b))){
+   total+=score;score=0;lives--
+   if(lives){state='hit';delay=30}
+   else{
+     state='over'
+     best=Math.max(total,best)
+     try{localStorage.setItem('myaplabc-sakeru-best',best)}catch{}
+     show('GAME OVER','合計 '+total+' 点　／　ベスト '+best+' 点','もう一度（R）')
+   }
+   effect(true)
+ }
+}
+function draw(time){
+ ctx.fillStyle='#03071a';ctx.fillRect(0,0,800,600)
+ for(const [a,b,r] of stars){
+   ctx.fillStyle=r>2.6?'#99bbea':'#35436a'
+   ctx.fillRect(a,(b+time*r*.014)%600,r,r)
+ }
+ ctx.textAlign='center';ctx.font='bold 29px monospace'
+ for(const b of blocks){
+   ctx.fillStyle='#e1354e';ctx.fillRect(b.x,b.y,50,50)
+   ctx.fillStyle='#ff8791';ctx.fillRect(b.x,b.y,50,4)
+   ctx.fillStyle='white';ctx.fillText(b.n,b.x+25,b.y+35)
+ }
+ for(const s of shots){
+   ctx.fillStyle='#166bff';ctx.fillRect(s.x-2,s.y,9,20)
+   ctx.fillStyle='#81faff';ctx.fillRect(s.x,s.y,5,20)
+ }
+ if(state==='hit'){
+   ctx.fillStyle='#ff8064';ctx.fillText('残り '+lives+' 機',400,300)
+   for(let i=0;i<18;i++)ctx.fillRect(x+25+Math.cos(i*2.4)*(30-delay)*3,525+Math.sin(i*2.4)*(30-delay)*3,6,6)
+ }else if(ship.naturalWidth){
+   ctx.fillStyle='#31bcff';ctx.fillRect(x+22,547,6,8+Math.sin(time/45)*5)
+   ctx.drawImage(ship,x,500,50,50)
+ }
+ for(const [id,value] of Object.entries({score,total:total+score,best,life:'♥'.repeat(lives)||'0'})){
+   if($(id).textContent!==String(value))$(id).textContent=value
+ }
+}
+$('go').onclick=start
+$('pause').onclick=pause
+$('audioBtn').onclick=()=>{$('audioBtn').textContent=(sound=!sound)?'音 ON':'音 OFF'}
+for(const dir of ['left','right']){
+ const el=$(dir)
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);held.add(dir);if(state==="play")tapDirection=dir==="right"?1:-1}
+ el.onlostpointercapture=()=>held.delete(dir)
+}
+$('fire').onpointerdown=shoot
+$('fire').onclick=e=>{if(!e.detail)shoot()}
+window.onkeydown=e=>{
+ const k=e.code
+ if(['ArrowLeft','ArrowRight','Space'].includes(k))e.preventDefault()
+ if(e.repeat)return
+ if(k==='ArrowLeft')held.add('left')
+ if(k==='ArrowRight')held.add('right')
+ if(k==='Space')panel.hidden?shoot():start()
+ if(k==='KeyP')state==='paused'?start():pause()
+ if(state==='over'&&k==='KeyR')start()
+ if(state==='over'&&k==='KeyQ')location.href='../'
+}
+window.onkeyup=e=>{
+ if(e.code==='ArrowLeft')held.delete('left')
+ if(e.code==='ArrowRight')held.delete('right')
+}
+window.onblur=()=>{held.clear();pause()}
+let last=performance.now(),elapsed=0
+function frame(now){
+ elapsed+=Math.min(100,now-last);last=now
+ while(elapsed>=1000/30){tick();elapsed-=1000/30}
+ draw(now)
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+</html>
