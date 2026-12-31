@@ -131,20 +131,21 @@ summary{cursor:pointer}
 <section><h2>作曲スタジオ</h2>
 <label class="row"><output id="bpm">100</output> BPM<input id="tempo" type="range" min="50" max="200" value="100"></label>
 <select id="bars" aria-label="曲の長さ"></select></section>
+<div class="tools"><button id="beat">基本リズムを追加</button></div>
 <div class="tools" id="tracks"></div>
 <div class="tools">
 <button id="prev" aria-label="前の小節">‹</button><b id="page"></b><button id="next" aria-label="次の小節">›</button>
 <button id="copy">次にコピー</button><button id="reset">小節クリア</button>
 </div>
 <div id="steps"></div>
-<div class="tools"><button id="export">WAVを作成</button><a id="download" hidden download="DUO.wav">↓ WAVを保存</a><button id="beat">基本ビート追加</button><button id="fresh">新しい曲</button></div>
+<div class="tools"><button id="export">WAVを作成</button><a id="download" hidden download="DUO.wav">↓ WAVを保存</a><button id="fresh">新しい曲</button></div>
 <p id="status" role="status"></p>
 <details><summary>演奏・録音の使い方</summary>
 <p>音色を選び、鍵盤やパッドをタッチ。PCでは表示キーで演奏、スペースで再生・停止。</p>
-<p>「基本ビート追加」で全小節にドラムを入れられます。<br>録音は先頭から1周。前の演奏を聴きながら、何度でも別の音を重ねられます。途中で止めるには録音ボタンをもう一度押します。マイクは使いません。</p>
+<p>新しい曲には基本リズムが入っています。「基本リズムを外す」でドラムなしから始められます。<br>録音は先頭から1周。前の演奏を聴きながら、何度でも別の音を重ねられます。途中で止めるには録音ボタンをもう一度押します。マイクは使いません。</p>
 <p>楽器と小節を選び、マスを押して音を追加・削除。薄い青は前の音の伸びです。録音のタイミングは再生時に保持されます。鍵盤の＋と−で編集する音域も変わります。</p>
 <p>曲はこのブラウザに1曲分自動保存。WAVには全楽器の1周分をまとめます。</p></details>
 </article>
 <footer>DUO　／　演奏・重ね録り・作曲</footer>
-<script src="duo.js?v=3"></script>
+<script src="duo.js?v=4"></script>
 </html>

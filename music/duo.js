@@ -177,7 +177,20 @@ names.forEach((name,i)=>{
  pad.dataset.pad=i
  pad.style.setProperty('--c',[colors[5],'#ffce63',colors[1],colors[2]][i])
 })
-let song={bars:4,bpm:100,events:[]}
+function basicBeat(bars){
+ const events=[]
+ const pattern=['10001000','00100010','11111111']
+ for(let at=0;at<bars*8;at++){
+   pattern.forEach((line,key)=>{
+     if(line[at%8]==='1')events.push({type:5,key,at,len:.1})
+   })
+ }
+ return events
+}
+function newSong(){
+ return {bars:4,bpm:100,events:basicBeat(4)}
+}
+let song=newSong()
 let track=5,page=0,recording=false,timer=null,startAt,cursor,cycle,previous=-1
 let take=[],historyStack=[],downloadUrl,revision=0
 try{
@@ -225,6 +238,7 @@ const trackButtons=titles.map((name,i)=>{
  return b
 })
 function render(){
+ $('beat').textContent=hasBasicBeat()?'基本リズムを外す':'基本リズムを追加'
  $('bars').value=song.bars
  $('tempo').value=$('bpm').textContent=song.bpm
  $('undo').disabled=!historyStack.length||recording
@@ -300,27 +314,34 @@ $('undo').onclick=()=>{
  page=Math.min(page,song.bars-1)
  save()
 }
+function isBeat(e,beat){
+ return e.type===5&&e.key===beat.key&&Math.floor(e.at)===beat.at
+}
+function hasBasicBeat(){
+ const drums=song.events.filter(e=>e.type===5)
+ const beats=basicBeat(song.bars)
+ return drums.length===beats.length&&beats.every(b=>drums.some(e=>isBeat(e,b)&&e.at===b.at))
+}
 $('beat').onclick=()=>{
- const pattern=['10001000','00100010','11111111']
- const additions=[]
- for(let at=0;at<lengthSteps();at++){
-   pattern.forEach((line,key)=>{
-     if(line[at%8]==='1'&&!song.events.some(e=>e.type===5&&e.key===key&&Math.floor(e.at)===at)){
-       additions.push({type:5,key,at,len:.1})
-     }
-   })
+ remember()
+ if(hasBasicBeat()){
+   song.events=song.events.filter(e=>e.type!==5)
+ }else{
+   const missing=basicBeat(song.bars).filter(b=>!song.events.some(e=>isBeat(e,b)))
+   if(!missing.length){
+     historyStack.pop()
+     $('status').textContent='基本リズムはすでに含まれています。'
+     return
+   }
+   song.events.push(...missing)
  }
- if(additions.length){
-   remember()
-   song.events.push(...additions)
-   track=5
-   save()
- }
+ track=5
+ save()
 }
 $('fresh').onclick=()=>{
  if(song.events.length&&!confirm('現在の曲を消して新しい曲を始めますか？'))return
  silence();remember()
- song={bars:4,bpm:100,events:[]}
+ song=newSong()
  page=0
  save()
 }
@@ -328,7 +349,10 @@ $('bars').onchange=()=>{
  const bars=Number($('bars').value)
  if(bars<song.bars&&song.events.some(e=>e.at+e.len>bars*8)&&!confirm('曲の長さを超えた音を削除しますか？'))return render()
  silence();remember()
+ const extendBeat=bars>song.bars&&hasBasicBeat()
+ const oldEnd=lengthSteps()
  song.bars=bars
+ if(extendBeat)song.events.push(...basicBeat(bars).filter(e=>e.at>=oldEnd))
  song.events=song.events.filter(e=>e.at<lengthSteps())
  for(const e of song.events)e.len=Math.min(e.len,lengthSteps()-e.at)
  page=Math.min(page,bars-1)
@@ -429,7 +453,7 @@ function startSong(rec){
 }
 $('record').onclick=()=>recording?silence():startSong(true)
 $('toggle').onclick=()=>timer?silence():startSong(false)
-$('status').textContent='録音は1周ごとに重なります。楽器を選んでマスを押すと作曲できます。'
+$('status').textContent=hasBasicBeat()?'「再生」で基本リズムに合わせて演奏できます。':'録音は1周ごとに重なります。楽器を選んでマスを押すと作曲できます。'
 render()
 
 // Render the same instrument voices without using a microphone or a codec.
