@@ -38,26 +38,34 @@ const $=id=>document.getElementById(id)
 const ctx=document.querySelector('canvas').getContext('2d')
 const panel=document.querySelector('article')
 const ship=new Image()
-ship.src='ship.svg'
+ship.src='ship.svg?v=2'
 const stars=Array.from({length:150},()=>[Math.random()*800,Math.random()*600,1+Math.random()*2])
 let tapDirection=0
 let state='title',x=400,score=0,total=0,lives=3,best=0,shots=[],blocks=[],delay=0
-let sound=true,audio
+let sound=true
 const held=new Set()
 try{best=Number(localStorage.getItem('myaplabc-sakeru-best'))||0}catch{}
+const music=new Audio('sound/background.mp3')
+music.loop=true
+music.volume=.3
+const explosion=new Audio('sound/explode.mp3')
+const missiles=Array.from({length:5},()=>new Audio('sound/missile.mp3'))
+let nextShot=0
+function playClip(clip){
+ clip.play().catch(error=>{
+   if(error.name!=='AbortError')console.warn(error)
+ })
+}
+function syncMusic(){
+ if(sound&&state==='play'&&!document.hidden)playClip(music)
+ else music.pause()
+}
 function effect(hit){
- if(!sound||!window.AudioContext)return
- audio??=new AudioContext()
- audio.resume()
- const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
- osc.type=hit?'sawtooth':'square'
- osc.frequency.setValueAtTime(hit?170:960,now)
- const end=now+(hit ? .45:.12)
- osc.frequency.exponentialRampToValueAtTime(hit?26:140,end)
- gain.gain.setValueAtTime(hit ? .18:.035,now)
- gain.gain.exponentialRampToValueAtTime(.0001,end)
- osc.connect(gain).connect(audio.destination)
- osc.start();osc.stop(end)
+ if(!sound)return
+ const clip=hit?explosion:missiles[nextShot++%missiles.length]
+ clip.volume=hit?1:.2
+ clip.currentTime=0
+ playClip(clip)
 }
 function spawn(){
  let draw=Math.random()*55,n=1
@@ -82,11 +90,11 @@ function start(){
  panel.hidden=true
  $('pause').disabled=false
  $('go').blur()
- if(sound&&window.AudioContext){audio??=new AudioContext();audio.resume()}
+ syncMusic()
 }
 function pause(){
  if(state==='play'){
-   state='paused'
+   state='paused';syncMusic()
    show('PAUSE','一時停止中','▶ 再開')
  }
 }
@@ -100,7 +108,7 @@ function overlaps(a,b){
  return Math.abs(a.x-b.x)<50&&Math.abs(a.y-b.y)<50
 }
 function tick(){
- if(state==='hit'){if(--delay===0)respawn();return}
+ if(state==='hit'){if(--delay===0){respawn();syncMusic()};return}
  if(state!=='play')return
  const direction=held.size ? held.has("right")-held.has("left") : tapDirection
  tapDirection=0
@@ -128,6 +136,7 @@ function tick(){
      try{localStorage.setItem('myaplabc-sakeru-best',best)}catch{}
      show('GAME OVER','合計 '+total+' 点　／　ベスト '+best+' 点','もう一度（R）')
    }
+   music.pause();music.currentTime=0
    effect(true)
  }
 }
@@ -151,8 +160,11 @@ function draw(time){
    ctx.fillStyle='#ff8064';ctx.fillText('残り '+lives+' 機',400,300)
    for(let i=0;i<18;i++)ctx.fillRect(x+25+Math.cos(i*2.4)*(30-delay)*3,525+Math.sin(i*2.4)*(30-delay)*3,6,6)
  }else if(ship.naturalWidth){
-   ctx.fillStyle='#31bcff';ctx.fillRect(x+22,547,6,8+Math.sin(time/45)*5)
+   ctx.fillStyle='#31bcff';ctx.fillRect(x+22,542,6,8+Math.sin(time/45)*5)
+   ctx.save()
+   ctx.shadowColor='#9eeaff';ctx.shadowBlur=6
    ctx.drawImage(ship,x,500,50,50)
+   ctx.restore()
  }
  for(const [id,value] of Object.entries({score,total:total+score,best,life:'♥'.repeat(lives)||'0'})){
    if($(id).textContent!==String(value))$(id).textContent=value
@@ -160,7 +172,16 @@ function draw(time){
 }
 $('go').onclick=start
 $('pause').onclick=pause
-$('audioBtn').onclick=()=>{$('audioBtn').textContent=(sound=!sound)?'音 ON':'音 OFF'}
+$('audioBtn').onclick=()=>{
+ sound=!sound
+ $('audioBtn').textContent=sound?'音 ON':'音 OFF'
+ if(!sound)for(const clip of [explosion,...missiles])clip.pause()
+ syncMusic()
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)pause()
+ syncMusic()
+})
 for(const dir of ['left','right']){
  const el=$(dir)
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);held.add(dir);if(state==="play")tapDirection=dir==="right"?1:-1}
