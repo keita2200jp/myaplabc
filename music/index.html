@@ -59,6 +59,29 @@ button,select,#synth button{font-size:13px;padding:7px}
 h2{font-size:15px}
 #loop{margin-top:15px}
 }
+
+@media(pointer:coarse){
+ #keys,#pads{-webkit-touch-callout:none}
+ kbd{display:none}
+ #keys .black{width:9.6%}
+ #keys .white{font-size:clamp(11px,3.5vw,16px)}
+ #pads button{font-size:clamp(13px,3.5vw,17px)}
+ #steps button{height:36px}
+ #down,#up{min-width:36px;min-height:38px}
+ #tone{font-size:16px;max-width:103px}
+ .pc{display:none}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:520px){
+ header{margin:5px 0}
+ h1{font-size:24px}
+ main{grid-template-columns:2fr 1fr;gap:9px}
+ main article{padding:9px}
+ main section{height:40px}
+ #keys,#pads{height:clamp(105px,calc(100svh - 125px),220px);margin-top:6px}
+ #pads{grid-template-columns:1fr 1fr;gap:6px}
+ #pads button{font-size:14px}
+ #loop{margin-top:14px}
+}
 </style>
 <header><a href="../">‹ 一覧</a><h1>DUO</h1><label class="row">音量<input id="volume" type="range" value="65"></label></header>
 <main>
@@ -75,6 +98,6 @@ h2{font-size:15px}
 <div class="row"><button id="reset">クリア</button><button id="toggle" aria-pressed="false">▶ 再生</button></div></section>
 <div id="steps"></div>
 </article>
-<footer>鍵盤とドラムは同時に演奏できます。下のマスを押すとリズムが変わります。<br>PCでは各ボタンの英数字で演奏、スペースでループ再生・停止。</footer>
-<script src="duo.js"></script>
+<footer>鍵盤とドラムは同時に演奏できます。下のマスを押すとリズムが変わります。<span class="pc"><br>PCでは各ボタンの英数字で演奏、スペースでループ再生・停止。</span></footer>
+<script src="duo.js?v=2"></script>
 </html>

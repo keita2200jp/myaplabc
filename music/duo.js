@@ -4,7 +4,7 @@ let audio,master,noise,octave=4
 
 function unlock(){
  if(!audio){
-   audio=new AudioContext()
+   audio=new AudioContext({latencyHint:'interactive'})
    master=audio.createGain()
    master.gain.value=$('volume').value/100
    const limiter=audio.createDynamicsCompressor()
@@ -13,10 +13,14 @@ function unlock(){
    const samples=noise.getChannelData(0)
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
  }
- if(audio.state==='suspended')audio.resume()
+ if(audio.state!=='running')audio.resume()
 }
 $('volume').oninput=()=>{if(master)master.gain.setTargetAtTime($('volume').value/100,audio.currentTime,.01)}
 
+// Mobile browsers may require a completed touch before enabling sound.
+window.addEventListener('touchend',()=>{
+ if(audio && audio.state!=='running')audio.resume()
+},{passive:true})
 function play(source,output,time,duration){
  sources.add(source)
  source.onended=()=>sources.delete(source)
@@ -120,6 +124,7 @@ let whites=0
 ;['ド','','レ','','ミ','ファ','','ソ','','ラ','','シ','ド'].forEach((name,i)=>{
  const b=instrument('keys',name,'AWSEDFTGYHUJK'[i])
  b.dataset.pitch=i
+ b.ariaLabel=name||['','ド♯','','レ♯','','','ファ♯','','ソ♯','','ラ♯'][i]
  b.className=name?'white':'black'
  if(name)whites++
  else b.style.left=whites*12.5+'%'
@@ -204,6 +209,7 @@ function silence(){
 }
 $('clear').onclick=silence
 window.onblur=silence
+window.addEventListener('pagehide',silence)
 document.onvisibilitychange=()=>{if(document.hidden)silence()}
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
