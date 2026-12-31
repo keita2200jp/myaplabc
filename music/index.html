@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DUO ｜ 鍵盤とドラム</title>
+<title>DUO ｜ 演奏・録音・作曲</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;width:min(95%,1020px);background:#f5f3eb;color:#222938;font:15px system-ui,sans-serif}
@@ -82,22 +82,69 @@ h2{font-size:15px}
  #pads button{font-size:14px}
  #loop{margin-top:14px}
 }
+
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#transport{background:#232c49;color:white;border-radius:14px;padding:10px;position:sticky;top:0;z-index:4}
+#record{background:#ffe2de;color:#a91e19}
+#record[aria-pressed=true]{background:#df3434;color:white}
+#position{font:bold 16px monospace;margin-left:auto}
+#tracks button{border-bottom:4px solid var(--c)}
+#tracks [aria-pressed=true],#download{background:#243255;color:white}
+#download{padding:9px;border-radius:9px}
+#steps{grid-template-columns:70px repeat(8,1fr)}
+#steps button{min-width:0}
+#steps .sustain{background:#dbe3ff}
+button:disabled{opacity:.5}
+#status,details{font-size:14px;line-height:1.8}
+#status{color:#465575}
+summary{cursor:pointer}
+@media(max-width:760px){
+ .tools{gap:5px}
+ #steps{grid-template-columns:54px repeat(8,1fr)}
+ #transport{padding:6px}
+ #transport button{min-width:0;padding:9px}
+ #position{font-size:13px}
+ #tracks button{flex:1;white-space:nowrap}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #transport{margin:4px 0;padding:4px}
+ #keys,#pads{height:clamp(100px,calc(100svh - 170px),220px)}
+ header{margin:0}
+}
 </style>
 <header><a href="../">‹ 一覧</a><h1>DUO</h1><label class="row">音量<input id="volume" type="range" value="65"></label></header>
+<div class="tools" id="transport">
+<button id="record" aria-pressed="false">● 録音</button>
+<button id="toggle" aria-pressed="false">▶ 再生</button>
+<button id="undo">戻す</button>
+<output id="position"></output>
+</div>
 <main>
 <article id="synth">
-<section><h2>鍵盤</h2><select aria-label="音色" id="tone"><option>エレピ</option><option>シンセ</option><option>オルガン</option></select>
+<section><h2>鍵盤</h2><select aria-label="音色" id="tone"><option>エレピ</option><option>シンセ</option><option>オルガン</option><option>ギター</option><option>ベース</option></select>
 <div class="row"><button id="down" aria-label="1オクターブ下げる">−</button><span id="oct">C4</span><button id="up" aria-label="1オクターブ上げる">＋</button></div></section>
 <div id="keys"></div>
 </article>
 <article><section><h2>ドラム</h2><button id="clear">全音停止</button></section><div id="pads"></div></article>
 </main>
 <article id="loop">
-<section><h2>ドラムループ</h2>
+<section><h2>作曲スタジオ</h2>
 <label class="row"><output id="bpm">100</output> BPM<input id="tempo" type="range" min="50" max="200" value="100"></label>
-<div class="row"><button id="reset">クリア</button><button id="toggle" aria-pressed="false">▶ 再生</button></div></section>
+<select id="bars" aria-label="曲の長さ"></select></section>
+<div class="tools" id="tracks"></div>
+<div class="tools">
+<button id="prev" aria-label="前の小節">‹</button><b id="page"></b><button id="next" aria-label="次の小節">›</button>
+<button id="copy">次にコピー</button><button id="reset">小節クリア</button>
+</div>
 <div id="steps"></div>
+<div class="tools"><button id="export">WAVを作成</button><a id="download" hidden download="DUO.wav">↓ WAVを保存</a><button id="beat">基本ビート追加</button><button id="fresh">新しい曲</button></div>
+<p id="status" role="status"></p>
+<details><summary>演奏・録音の使い方</summary>
+<p>音色を選び、鍵盤やパッドをタッチ。PCでは表示キーで演奏、スペースで再生・停止。</p>
+<p>「基本ビート追加」で全小節にドラムを入れられます。<br>録音は先頭から1周。前の演奏を聴きながら、何度でも別の音を重ねられます。途中で止めるには録音ボタンをもう一度押します。マイクは使いません。</p>
+<p>楽器と小節を選び、マスを押して音を追加・削除。薄い青は前の音の伸びです。録音のタイミングは再生時に保持されます。鍵盤の＋と−で編集する音域も変わります。</p>
+<p>曲はこのブラウザに1曲分自動保存。WAVには全楽器の1周分をまとめます。</p></details>
 </article>
-<footer>鍵盤とドラムは同時に演奏できます。下のマスを押すとリズムが変わります。<span class="pc"><br>PCでは各ボタンの英数字で演奏、スペースでループ再生・停止。</span></footer>
-<script src="duo.js?v=2"></script>
+<footer>DUO　／　演奏・重ね録り・作曲</footer>
+<script src="duo.js?v=3"></script>
 </html>
