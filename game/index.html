@@ -35,23 +35,53 @@ function save(key,value){
 <title>神経衰弱</title>
 <style>
 body{max-width:570px}
-main{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,2vw,14px);background:#e4e3f7}
+main{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:clamp(6px,2vw,14px);background:#e4e3f7}
 main button{aspect-ratio:1;padding:0;background:#6663a1;font-size:clamp(24px,7vw,44px);box-shadow:0 4px #49497a}
 main .open{background:white;color:#c65539;box-shadow:0 4px #b5b2db}
 main button:disabled{background:#cbefde;color:#285748;cursor:default}
 section{justify-content:space-between;border:none}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:18px 0 0}
+nav button{padding:8px 0;background:#e4e3f7;color:#49497a;font-weight:bold}
+nav button[aria-pressed=true]{background:#49497a;color:white}
+nav span{display:block;font-size:12px;font-weight:normal}
+#next{background:#524d92}
+main.dense{padding:12px;gap:clamp(5px,1.6vw,10px)}
+main.dense button{font-size:clamp(20px,6vw,36px);min-width:0;line-height:1}
+h1{margin:16px 0 8px}
 </style>
 <h1>神経衰弱</h1>
-同じ絵柄を2枚ずつ見つけよう。少ない手数で全8組をそろえたら新記録！
+同じ絵柄を2枚ずつ、少ない手数でそろえよう！
+<nav id="levels" aria-label="レベル選択"></nav>
 <section><b id="score" role="status"></b><small id="best"></small></section>
 <main id="board"></main>
+<button id="next" hidden>次のレベルへ</button>
 <button id="restart">最初から</button>
-<footer id="info">自己ベストはこのブラウザに保存されます。</footer>
+<footer id="info">レベルごとの自己ベストはこのブラウザに保存されます。</footer>
 <script>
-const key='myaplabc-pairs'
-let best=read(key,null),first,delay,turns,pairs
+const levels=[8,10,12,15,18]
+const symbols=Array.from('★♥◆☀♣♫☂☾⚓✿♠⚡☕✈⚽⌛♞✂')
+let level=1,goal,key,best,first,delay,turns,pairs
+const options=levels.map((count,i)=>{
+ const button=document.createElement('button')
+ button.innerHTML='Lv.'+(i+1)+'<span>'+count*2+'枚</span>'
+ button.ariaLabel='レベル'+(i+1)+'、'+count+'組'
+ button.onclick=()=>{if(level!==i+1)selectLevel(i+1)}
+ $('levels').append(button)
+ return button
+})
+function selectLevel(value){
+ level=value
+ goal=levels[level-1]
+ key=level===1?'myaplabc-pairs':'myaplabc-pairs-'+level
+ best=read(key,null)
+ options.forEach((btn,i)=>btn.ariaPressed=String(level===i+1))
+ $('board').style.setProperty('--cols',level<=3?4:level+1)
+ $('board').classList.toggle('dense',level>1)
+ start()
+}
 function score(){
- $('score').textContent=(pairs===8?'クリア！ ':'')+turns+' 手　'+pairs+' / 8 組'
+ $('score').textContent=(pairs===goal?'クリア！ ':'')+turns+' 手　'+pairs+' / '+goal+' 組'
+ $('next').hidden=pairs!==goal||level===levels.length
  $('best').textContent='自己ベスト '+(best?best+' 手':'—')
 }
 function start(){
@@ -59,7 +89,7 @@ function start(){
  first=delay=null
  pairs=turns=0
  score()
- const deck=Array.from('★♥◆☀♣♫☂☾'.repeat(2))
+ const deck=symbols.slice(0,goal).concat(symbols.slice(0,goal))
  for(let i=deck.length-1;i>0;i--){
    const j=Math.floor(Math.random()*(i+1))
    ;[deck[i],deck[j]]=[deck[j],deck[i]]
@@ -82,7 +112,7 @@ function start(){
      if(other.textContent===symbol){
        pairs++
        card.disabled=other.disabled=true
-       if(pairs===8&&(!best||turns<best)){
+       if(pairs===goal&&(!best||turns<best)){
          best=turns
          save(key,best)
        }
@@ -100,5 +130,6 @@ function start(){
  })
 }
 $('restart').onclick=start
-start()
+$('next').onclick=()=>{selectLevel(level+1);$('levels').scrollIntoView({block:'nearest'})}
+selectLevel(1)
 </script>
