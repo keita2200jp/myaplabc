@@ -48,8 +48,14 @@ nav span{display:block;font-size:12px;font-weight:normal}
 main.dense{padding:12px;gap:clamp(5px,1.6vw,10px)}
 main.dense button{font-size:clamp(20px,6vw,36px);min-width:0;line-height:1}
 h1{margin:16px 0 8px}
+.heading,.music{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.music{margin:8px 0}
+#bgm{background:#49497a;font-size:14px;padding:9px 12px;min-width:105px}
+#bgm[aria-pressed=false]{background:#e4e3f7;color:#49497a}
+#volume{flex:none;width:88px;accent-color:#49497a;padding:0}
+@media(max-width:400px){h1{font-size:24px}#volume{width:64px}}
 </style>
-<h1>神経衰弱</h1>
+<div class="heading"><h1>神経衰弱</h1><div class="music"><button id="bgm" aria-pressed="true">♫ BGM ON</button><input aria-label="BGM音量" type="range" id="volume" value="35"></div></div>
 同じ絵柄を2枚ずつ、少ない手数でそろえよう！
 <nav id="levels" aria-label="レベル選択"></nav>
 <section><b id="score" role="status"></b><small id="best"></small></section>
@@ -133,3 +139,4 @@ $('restart').onclick=start
 $('next').onclick=()=>{selectLevel(level+1);$('levels').scrollIntoView({block:'nearest'})}
 selectLevel(1)
 </script>
+<script src="bgm.js"></script>
